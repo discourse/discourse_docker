@@ -24,21 +24,42 @@ RUN chown -R discourse . &&\
     bundle config unset deployment &&\
     bundle config unset without
 
-FROM base AS playwright-tmp
+FROM base AS browser-tools
 
-RUN cd /var/www/discourse &&\
-    pnpm install --frozen-lockfile --ignore-scripts --filter @discourse/playwright-runner
+COPY prepare-browser-gemfile.rb /tmp/prepare-browser-gemfile.rb
+RUN install -d -o discourse -g discourse /opt/browser-tools &&\
+    sudo -E -u discourse -H ruby /tmp/prepare-browser-gemfile.rb Gemfile.lock /opt/browser-tools/Gemfile &&\
+    if [ -f /opt/browser-tools/Gemfile ]; then \
+      sudo -E -u discourse -H env BUNDLE_GEMFILE=/opt/browser-tools/Gemfile BUNDLE_PATH=/opt/browser-tools/bundle \
+        bundle install --jobs $(nproc --ignore=1); \
+    else \
+      pnpm install --frozen-lockfile --ignore-scripts --filter @discourse/playwright-runner; \
+    fi
 
 FROM base AS with_browsers
 
 ENV PLAYWRIGHT_BROWSERS_PATH=/home/discourse/.cache/ms-playwright
-RUN --mount=type=bind,from=playwright-tmp,source=/var/www/discourse,target=/var/www/discourse \
+RUN --mount=type=bind,from=browser-tools,source=/opt/browser-tools,target=/opt/browser-tools \
+    --mount=type=bind,from=browser-tools,source=/var/www/discourse,target=/var/www/discourse \
     --mount=type=tmpfs,target=/var/log \
     --mount=type=tmpfs,target=/var/cache/apt \
     --mount=type=tmpfs,target=/var/lib/apt \
-    cd /var/www/discourse &&\
-    node_modules/.bin/playwright install-deps chromium &&\
-    sudo -E -u discourse -H node_modules/.bin/playwright install --no-shell chromium
+    if [ -f /opt/browser-tools/Gemfile ]; then \
+      apt-get -y update &&\
+      DEBIAN_FRONTEND=noninteractive apt-get -y install --no-install-recommends \
+        ffmpeg xvfb xauth fonts-noto-color-emoji fonts-unifont libfontconfig1 libfreetype6 xfonts-scalable \
+        fonts-liberation fonts-ipafont-gothic fonts-wqy-zenhei fonts-tlwg-loma-otf fonts-freefont-ttf \
+        libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64 libcairo2 libcups2t64 \
+        libdbus-1-3 libdrm2 libgbm1 libglib2.0-0t64 libnspr4 libnss3 libpango-1.0-0 libx11-6 \
+        libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 &&\
+      export BUNDLE_GEMFILE=/opt/browser-tools/Gemfile BUNDLE_PATH=/opt/browser-tools/bundle \
+        BUNDLE_FROZEN=true MINI_CAPYBARA_BROWSER_CACHE=/home/discourse/.cache/mini_capybara_driver &&\
+      sudo -E -u discourse -H bundle exec mini_capybara_driver install chromium &&\
+      sudo -E -u discourse -H bundle exec mini_capybara_driver install chromium --headless-shell; \
+    else \
+      node_modules/.bin/playwright install-deps chromium &&\
+      sudo -E -u discourse -H node_modules/.bin/playwright install --no-shell chromium; \
+    fi
 
 FROM with_browsers AS release
 
