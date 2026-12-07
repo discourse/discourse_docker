@@ -35,17 +35,19 @@ RUN gem install mini_capybara_driver --install-dir /opt/browser-tools --no-docum
 
 FROM base AS with_browsers
 
-ENV PLAYWRIGHT_BROWSERS_PATH=/home/discourse/.cache/ms-playwright \
-    MINI_CAPYBARA_BROWSER_IMAGE_CACHE=/home/discourse/.cache
-RUN --mount=type=bind,from=mini-capybara-driver,source=/opt/browser-tools,target=/opt/browser-tools \
-    --mount=type=bind,from=playwright-tmp,source=/var/www/discourse,target=/var/www/discourse \
+ENV PLAYWRIGHT_BROWSERS_PATH=/home/discourse/.cache/ms-playwright
+RUN --mount=type=bind,from=playwright-tmp,source=/var/www/discourse,target=/var/www/discourse \
     --mount=type=tmpfs,target=/var/log \
     --mount=type=tmpfs,target=/var/cache/apt \
     --mount=type=tmpfs,target=/var/lib/apt \
-    export GEM_HOME=/opt/browser-tools MINI_CAPYBARA_BROWSER_CACHE=/home/discourse/.cache/mini_capybara_driver &&\
-    /opt/browser-tools/bin/mini_capybara_driver install-deps chromium &&\
-    sudo -E -u discourse -H /opt/browser-tools/bin/mini_capybara_driver install chromium --headless-shell &&\
+    cd /var/www/discourse &&\
+    node_modules/.bin/playwright install-deps chromium &&\
     sudo -E -u discourse -H node_modules/.bin/playwright install --no-shell chromium
+
+ENV MINI_CAPYBARA_BROWSER_IMAGE_CACHE=/home/discourse/.cache
+RUN --mount=type=bind,from=mini-capybara-driver,source=/opt/browser-tools,target=/opt/browser-tools \
+    sudo -E -u discourse -H env GEM_HOME=/opt/browser-tools \
+      /opt/browser-tools/bin/mini_capybara_driver install chromium --headless-shell
 
 FROM with_browsers AS release
 
