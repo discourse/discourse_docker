@@ -42,7 +42,6 @@ RUN --mount=type=bind,from=browser-tools,source=/opt/browser-tools,target=/opt/b
     --mount=type=tmpfs,target=/var/lib/apt \
     export GEM_HOME=/opt/browser-tools MINI_CAPYBARA_BROWSER_CACHE=/home/discourse/.cache/mini_capybara_driver &&\
     /opt/browser-tools/bin/mini_capybara_driver install-deps chromium &&\
-    sudo -E -u discourse -H /opt/browser-tools/bin/mini_capybara_driver install chromium &&\
     sudo -E -u discourse -H /opt/browser-tools/bin/mini_capybara_driver install chromium --headless-shell &&\
     sudo -E -u discourse -H node_modules/.bin/playwright install --no-shell chromium
 
