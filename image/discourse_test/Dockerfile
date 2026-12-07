@@ -45,15 +45,9 @@ RUN --mount=type=bind,from=browser-tools,source=/opt/browser-tools,target=/opt/b
     --mount=type=tmpfs,target=/var/cache/apt \
     --mount=type=tmpfs,target=/var/lib/apt \
     if [ -f /opt/browser-tools/Gemfile ]; then \
-      apt-get -y update &&\
-      DEBIAN_FRONTEND=noninteractive apt-get -y install --no-install-recommends \
-        ffmpeg xvfb xauth fonts-noto-color-emoji fonts-unifont libfontconfig1 libfreetype6 xfonts-scalable \
-        fonts-liberation fonts-ipafont-gothic fonts-wqy-zenhei fonts-tlwg-loma-otf fonts-freefont-ttf \
-        libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64 libcairo2 libcups2t64 \
-        libdbus-1-3 libdrm2 libgbm1 libglib2.0-0t64 libnspr4 libnss3 libpango-1.0-0 libx11-6 \
-        libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 &&\
       export BUNDLE_GEMFILE=/opt/browser-tools/Gemfile BUNDLE_PATH=/opt/browser-tools/bundle \
         BUNDLE_FROZEN=true MINI_CAPYBARA_BROWSER_CACHE=/home/discourse/.cache/mini_capybara_driver &&\
+      bundle exec mini_capybara_driver install-deps chromium &&\
       sudo -E -u discourse -H bundle exec mini_capybara_driver install chromium &&\
       sudo -E -u discourse -H bundle exec mini_capybara_driver install chromium --headless-shell; \
     else \
