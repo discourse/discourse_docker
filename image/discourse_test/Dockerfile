@@ -26,7 +26,7 @@ RUN chown -R discourse . &&\
 
 FROM base AS browser-tools
 
-ARG MINI_CAPYBARA_DRIVER_VERSION=0.1.0
+ARG MINI_CAPYBARA_DRIVER_VERSION=0.1.1
 RUN gem install mini_capybara_driver --version "=${MINI_CAPYBARA_DRIVER_VERSION}" \
       --install-dir /opt/browser-tools --no-document &&\
     pnpm install --frozen-lockfile --ignore-scripts --filter @discourse/playwright-runner
