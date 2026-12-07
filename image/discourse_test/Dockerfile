@@ -24,19 +24,21 @@ RUN chown -R discourse . &&\
     bundle config unset deployment &&\
     bundle config unset without
 
-FROM base AS browser-tools
+FROM base AS playwright-tmp
 
-ARG MINI_CAPYBARA_DRIVER_VERSION=0.1.1
-RUN gem install mini_capybara_driver --version "=${MINI_CAPYBARA_DRIVER_VERSION}" \
-      --install-dir /opt/browser-tools --no-document &&\
+RUN cd /var/www/discourse &&\
     pnpm install --frozen-lockfile --ignore-scripts --filter @discourse/playwright-runner
+
+FROM base AS mini-capybara-driver
+
+RUN gem install mini_capybara_driver --install-dir /opt/browser-tools --no-document
 
 FROM base AS with_browsers
 
 ENV PLAYWRIGHT_BROWSERS_PATH=/home/discourse/.cache/ms-playwright \
     MINI_CAPYBARA_BROWSER_IMAGE_CACHE=/home/discourse/.cache
-RUN --mount=type=bind,from=browser-tools,source=/opt/browser-tools,target=/opt/browser-tools \
-    --mount=type=bind,from=browser-tools,source=/var/www/discourse,target=/var/www/discourse \
+RUN --mount=type=bind,from=mini-capybara-driver,source=/opt/browser-tools,target=/opt/browser-tools \
+    --mount=type=bind,from=playwright-tmp,source=/var/www/discourse,target=/var/www/discourse \
     --mount=type=tmpfs,target=/var/log \
     --mount=type=tmpfs,target=/var/cache/apt \
     --mount=type=tmpfs,target=/var/lib/apt \
