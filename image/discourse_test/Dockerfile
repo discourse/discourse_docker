@@ -44,10 +44,10 @@ RUN --mount=type=bind,from=playwright-tmp,source=/var/www/discourse,target=/var/
     node_modules/.bin/playwright install-deps chromium &&\
     sudo -E -u discourse -H node_modules/.bin/playwright install --no-shell chromium
 
-ENV MINI_CAPYBARA_BROWSER_IMAGE_CACHE=/home/discourse/.cache
 RUN --mount=type=bind,from=mini-capybara-driver,source=/opt/browser-tools,target=/opt/browser-tools \
     sudo -E -u discourse -H env GEM_HOME=/opt/browser-tools \
-      /opt/browser-tools/bin/mini_capybara_driver install chromium --headless-shell
+      /opt/browser-tools/bin/mini_capybara_driver install chromium --headless-shell && \
+    mv /home/discourse/.cache/mini_capybara_driver /usr/local/share/
 
 FROM with_browsers AS release
 
