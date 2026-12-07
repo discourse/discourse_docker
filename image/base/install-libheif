@@ -11,7 +11,7 @@ WDIR=/tmp/libheif
 PACKAGE_DIR=/tmp/libheif-packages
 
 export DEBIAN_FRONTEND=noninteractive
-apt -y -q install ninja-build pkg-config dpkg-dev libde265-dev libx265-dev libaom-dev
+apt -y -q install ninja-build pkg-config dpkg-dev libx265-dev libaom-dev
 
 MULTIARCH=$(dpkg-architecture -qDEB_HOST_MULTIARCH)
 ARCHITECTURE=$(dpkg --print-architecture)

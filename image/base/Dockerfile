@@ -30,7 +30,8 @@ FROM builder AS libheif-builder
 RUN --mount=from=libde265-builder,source=/tmp/libde265-debs,target=/tmp/libde265-debs \
     DEBIAN_FRONTEND=noninteractive apt-get -y install \
     /tmp/libde265-debs/libde265-0.deb \
-    /tmp/libde265-debs/libde265-dev.deb
+    /tmp/libde265-debs/libde265-dev.deb && \
+    apt-mark hold libde265-0 libde265-dev
 ADD install-libheif /tmp/install-libheif
 RUN /tmp/install-libheif
 
