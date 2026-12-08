@@ -99,6 +99,7 @@ target "test" {
   target = build_target.target_name
   context = "./discourse_test"
   tags = ["${TEST_IMAGE}:${build_target.tag}"]
+  no-cache-filter = ["mini-capybara-driver"]
   args = {
     "from_tag" = "from"
     "SOURCE_DATE_EPOCH" = 0
