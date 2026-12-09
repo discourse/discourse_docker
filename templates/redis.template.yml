@@ -82,8 +82,13 @@ hooks:
   before_db_migrate:
     - exec:
         background: true
-        cmd: exec chpst -u redis -U redis /usr/bin/redis-server /etc/redis/redis.conf
-    - exec: sleep 10
+        cmd: pgrep -x redis-server >/dev/null || exec chpst -u redis -U redis /usr/bin/redis-server /etc/redis/redis.conf
+    - exec:
+        cmd: |
+          for _ in 1 2 3 4 5 6 7 8 9 10; do
+            [ "$(redis-cli ping 2>/dev/null)" = "PONG" ] && break
+            sleep 1
+          done
   after_code:
     - replace:
         filename: /etc/service/unicorn/run
