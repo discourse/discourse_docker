@@ -47,7 +47,7 @@ meson setup build \
   -Dpng=enabled \
   -Dwebp=enabled \
   -Dtiff=enabled \
-  -Dheif=enabled \
+  -Dheif=disabled \
   -Djpeg-xl=enabled \
   -Drsvg=enabled \
   -Dcgif=enabled \
@@ -65,12 +65,17 @@ ldconfig $PREFIX/lib
 
 ldd "$PREFIX/lib/libvips.so.42" | grep -q "$JPEGLI_PREFIX/lib/libjpeg.so.62"
 
-for op in jpegload jpegsave pngload gifload webpload tiffload heifload jxlload svgload text; do
+for op in jpegload jpegsave pngload gifload webpload tiffload jxlload svgload text; do
   vips -l | grep -q "$op" || { echo "ERROR: vips is missing operation: $op"; exit 1; }
 done
 
 if vips -l | grep -qi magick || ldd $PREFIX/lib/libvips.so.42 | grep -Eqi 'libMagick|libgs\.so'; then
   echo "ERROR: vips must not link to ImageMagick or Ghostscript"
+  exit 1
+fi
+
+if vips -l | grep -qi heif || ldd $PREFIX/lib/libvips.so.42 | grep -Eqi 'libheif|libde265|libx265|libaom'; then
+  echo "ERROR: vips must not link to libheif or its codecs"
   exit 1
 fi
 

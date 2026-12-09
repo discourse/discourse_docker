@@ -12,7 +12,7 @@ PREFIX=/usr/local/lib/jpegli
 WDIR=/tmp/jpegli
 
 export DEBIAN_FRONTEND=noninteractive
-apt -y -q install liblcms2-dev
+apt -y -q install ninja-build pkg-config liblcms2-dev
 
 mkdir -p "$WDIR"
 cd "$WDIR"
