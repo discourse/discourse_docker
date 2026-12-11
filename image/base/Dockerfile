@@ -189,7 +189,7 @@ RUN --mount=type=tmpfs,target=/var/log \
 
 # pnpm
 RUN --mount=type=tmpfs,target=/root/.npm \
-    npm install -g pnpm@10
+    npm install -g pnpm@12
 
 FROM discourse-build-base AS discourse-slim
 ARG DISCOURSE_BRANCH=main
