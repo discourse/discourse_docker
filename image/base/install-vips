@@ -2,8 +2,8 @@
 set -e
 
 # version check: https://github.com/libvips/libvips/releases
-VIPS_VERSION="8.18.7"
-VIPS_HASH="5baaead3b0bb20ffdb9e9ff09aa9fda08620923df77b63b436654cb5e0b3bf94"
+VIPS_VERSION="8.19.0"
+VIPS_HASH="a2eb91459bd12bbe25c5a76e186efb410f56291bec4b8939a40f80228c153464"
 
 PREFIX=/usr/local
 WDIR=/tmp/vips
@@ -37,6 +37,7 @@ meson setup build \
   -Dexamples=false \
   -Dcplusplus=false \
   -Dppm=false \
+  -Dqoi=false \
   -Danalyze=false \
   -Dradiance=false \
   -Dmodules=disabled \
