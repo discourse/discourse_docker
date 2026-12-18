@@ -1,0 +1,40 @@
+#!/bin/bash
+set -euo pipefail
+
+# Remove this backport when Debian Trixie ships fixes for every issue in dav1d-patches/series.
+debian_version=1.5.1-1
+upstream_version=1.5.1
+package_version="${debian_version}+discourse1"
+source_url=https://deb.debian.org/debian/pool/main/d/dav1d
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get install -y --no-install-recommends dpkg-dev
+
+workdir=$(mktemp -d)
+trap 'rm -rf "$workdir"' EXIT
+cd "$workdir"
+
+# Pin both the dav1d source and Debian's packaging.
+for file in "dav1d_${debian_version}.dsc" "dav1d_${debian_version}.debian.tar.xz" "dav1d_${upstream_version}.orig.tar.xz" "dav1d_${upstream_version}.orig.tar.xz.asc"; do
+    wget -nv "$source_url/$file"
+done
+sha256sum -c <<SUMS
+a418ee8fdc8003feee1ba19391eac250e3ef03106c995c8e25b8a42b56de18cf  dav1d_${debian_version}.dsc
+41f758fda3a2d9860691cae422365bae656060f42c9a5375f7ac4124005f4e7e  dav1d_${debian_version}.debian.tar.xz
+401813f1f89fa8fd4295805aa5284d9aed9bc7fc1fdbe554af4292f64cbabe21  dav1d_${upstream_version}.orig.tar.xz
+4cad1d03a19a717562c2c80c1df195b629e43898cd1af19296958847f6212554  dav1d_${upstream_version}.orig.tar.xz.asc
+SUMS
+apt-get build-dep -y --no-install-recommends "./dav1d_${debian_version}.dsc"
+# The pinned SHA-256 checks above authenticate these exact source files.
+dpkg-source --no-check -x "dav1d_${debian_version}.dsc" src
+cd src
+mkdir -p debian/patches
+while IFS= read -r patch; do
+    install -m 0644 "/tmp/dav1d-patches/$patch" debian/patches/
+    printf '%s\n' "$patch" >> debian/patches/series
+done < /tmp/dav1d-patches/series
+sed -i "1i dav1d ($package_version) trixie; urgency=high\n\n  * Backport upstream fix to reset the tile state count when its\n    reallocation fails (9143ecbe).\n\n -- Discourse Team <team@discourse.org>  Fri, 18 Dec 2026 00:00:00 +0000\n" debian/changelog
+dpkg-buildpackage --build=binary --no-sign
+
+arch=$(dpkg --print-architecture)
+install -D -m 0644 "../libdav1d7_${package_version}_${arch}.deb" /tmp/dav1d-debs/libdav1d7.deb
