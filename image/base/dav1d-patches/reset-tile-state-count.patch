@@ -1,0 +1,19 @@
+Description: Reset tile state count when reallocation fails
+Origin: upstream, https://code.videolan.org/videolan/dav1d/-/commit/9143ecbe6d25e0f0c3fe95642525138fc1466500
+Applied-Upstream: 1.5.5
+Last-Update: 2026-12-18
+
+--- a/src/decode.c
++++ b/src/decode.c
+@@ -2782,7 +2782,10 @@ int dav1d_decode_frame_init(Dav1dFrameContext *const f) {
+         }
+         dav1d_free_aligned(f->ts);
+         f->ts = dav1d_alloc_aligned(ALLOC_TILE, sizeof(*f->ts) * n_ts, 32);
+-        if (!f->ts) goto error;
++        if (!f->ts) {
++            f->n_ts = 0;
++            goto error;
++        }
+         f->n_ts = n_ts;
+     }
+ 

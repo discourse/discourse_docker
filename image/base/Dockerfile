@@ -21,6 +21,11 @@ DEBIAN_FRONTEND=noninteractive apt-get -y install wget \
     libfreetype-dev \
     libbrotli-dev
 
+FROM builder AS dav1d-builder
+COPY build-dav1d-debs /tmp/
+COPY dav1d-patches/ /tmp/dav1d-patches/
+RUN /tmp/build-dav1d-debs
+
 FROM builder AS jpegli-builder
 ADD install-jpegli /tmp/install-jpegli
 RUN /tmp/install-jpegli
@@ -68,11 +73,13 @@ RUN groupadd --gid 104 postgres &&\
 RUN echo 2.0.`date +%Y%m%d` > /VERSION
 RUN echo "deb http://deb.debian.org/debian ${DEBIAN_RELEASE}-backports main" > "/etc/apt/sources.list.d/${DEBIAN_RELEASE}-backports.list"
 
-RUN --mount=type=tmpfs,target=/var/log \
+RUN --mount=from=dav1d-builder,source=/tmp/dav1d-debs,target=/tmp/dav1d-debs \
+    --mount=type=tmpfs,target=/var/log \
     --mount=type=tmpfs,target=/var/cache/apt \
     --mount=type=tmpfs,target=/var/lib/apt \
     echo "debconf debconf/frontend select Teletype" | debconf-set-selections &&\
     apt-get -y update && DEBIAN_FRONTEND=noninteractive apt-get -y install \
+    /tmp/dav1d-debs/libdav1d7.deb \
 # discourse runtime requirements
     gnupg sudo curl fping locales \
     ca-certificates rsync \
@@ -103,7 +110,9 @@ RUN --mount=type=tmpfs,target=/var/log \
     sh -c "test -f /sbin/initctl || ln -s /bin/true /sbin/initctl" &&\
     apt-get -y update && DEBIAN_FRONTEND=noninteractive apt-get -y install runit socat \
     libpq-dev postgresql-client-${PG_MAJOR} postgresql-client-${PG_MAJOR_OLD} &&\
-    mkdir -p /etc/runit/1.d
+    mkdir -p /etc/runit/1.d &&\
+    apt-mark hold libdav1d7 &&\
+    test "$(dpkg-query -W -f='${Version}' libdav1d7)" = "1.5.1-1+discourse1"
 
 ENV LC_ALL=en_US.UTF-8
 ENV LANG=en_US.UTF-8
