@@ -183,6 +183,12 @@ If you want a multiple container setup, see the `data.yml` and `web_only.yml` te
 WARNING: In a multiple container configuration, _make sure_ you setup iptables or some other firewall to protect various ports (for postgres/redis).
 On Ubuntu, install the `ufw` or `iptables-persistent` package to manage firewall rules.
 
+## Docker Compose
+
+`samples/compose.yml` runs the prebuilt [discourse/discourse](https://hub.docker.com/r/discourse/discourse/) image with Postgres and Redis under Docker Compose, without launcher. The image carries core and its bundled plugins, and migrates and compiles assets when it boots, so upgrading is `docker compose pull && docker compose up -d`. Copy `samples/compose.env.example` to `.env` next to it for the settings; setup instructions are at the top of the file. Sites that need other plugins run an image built on top of it, set as `DISCOURSE_IMAGE`.
+
+Behind a reverse proxy such as Caddy, Traefik or nginx, leave Let's Encrypt off, bind the container to loopback with `HTTP_PORT=127.0.0.1:8080` and `HTTPS_PORT=127.0.0.1:8443` in `.env`, and have the proxy forward to port 8080 with an `X-Forwarded-Proto` header. Then turn on the `force https` site setting, or run `docker compose exec web rails runner "SiteSetting.force_https = true"`, so Discourse builds `https://` links and marks its cookies `Secure`.
+
 ## Email
 
 For a Discourse instance to function properly Email must be set up. Use the `SMTP_URL` env var to set your SMTP address, see sample templates for an example. The Docker image does not contain postfix, exim or another MTA, it was omitted because it is very tricky to set up correctly.
