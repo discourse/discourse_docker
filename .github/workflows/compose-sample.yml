@@ -1,0 +1,83 @@
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "samples/compose*"
+      - ".github/workflows/compose-sample.yml"
+  pull_request:
+    paths:
+      - "samples/compose*"
+      - ".github/workflows/compose-sample.yml"
+  # after the nightly discourse/discourse build, so image changes that break
+  # the sample show up without a change here
+  schedule:
+    - cron: "0 6 * * *"
+
+concurrency:
+  group: compose-sample-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  boot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        tag: [latest, esr]
+    defaults:
+      run:
+        working-directory: compose-test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up the sample as documented
+        working-directory: .
+        run: |
+          mkdir compose-test
+          cp samples/compose.yml compose-test/compose.yml
+          cp samples/compose.env.example compose-test/.env
+          cat >> compose-test/.env <<EOF
+          DISCOURSE_SMTP_PASSWORD=unused
+          POSTGRES_PASSWORD=$(openssl rand -hex 32)
+          DISCOURSE_IMAGE=discourse/discourse:${{ matrix.tag }}
+          EOF
+
+      - name: Boot
+        run: docker compose up --detach --wait --wait-timeout 900
+
+      - name: Serve a request
+        run: |
+          curl -fsS -o /dev/null -H "Host: discourse.example.com" http://localhost/srv/status
+
+      - name: Create an admin
+        run: |
+          printf 'admin@example.com\nCorrect-Horse-Battery-9\nCorrect-Horse-Battery-9\nY\n' \
+            | docker compose exec -T web rake admin:create
+          docker compose exec -T web rails runner \
+            'exit 1 unless User.find_by_email("admin@example.com")&.admin?'
+
+      - name: Run Sidekiq
+        run: |
+          for _ in $(seq 30); do
+            if docker compose exec -T web rails runner \
+              'exit 1 if Sidekiq::ProcessSet.new.size.zero?'; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "no Sidekiq process registered"
+          exit 1
+
+      - name: Logs
+        if: failure()
+        run: |
+          docker compose ps --all
+          docker compose logs --no-color --tail 200
+          docker compose exec -T web tail -n 200 /shared/log/rails/production.log || true
+
+      - name: Tear down
+        if: always()
+        run: docker compose down --volumes

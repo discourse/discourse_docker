@@ -1,0 +1,98 @@
+# Discourse with Docker Compose, using the prebuilt discourse/discourse image.
+#
+# Copy this file to an empty directory as compose.yml and compose.env.example
+# next to it as .env, fill in the required settings in .env, then run
+# `docker compose up -d`. The first boot creates the schema and compiles
+# stylesheets, so the site serves an offline page for a few minutes before it
+# comes up.
+#
+# To upgrade, change DISCOURSE_IMAGE (or pull a newer "latest") and run
+# `docker compose pull && docker compose up -d`. Migrations and asset
+# compilation run when the new container boots.
+#
+# Admin tasks run inside the web container, for example:
+#   docker compose exec web rake admin:create
+#   docker compose exec web discourse restore <file in /shared/backups/default>
+#
+# This image carries core and its bundled plugins only. Other plugins need an
+# image built on top of it, set as DISCOURSE_IMAGE.
+
+name: discourse
+
+services:
+  web:
+    image: ${DISCOURSE_IMAGE:-discourse/discourse:latest}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    environment:
+      DISCOURSE_HOSTNAME: ${DISCOURSE_HOSTNAME:?set DISCOURSE_HOSTNAME in .env}
+      DISCOURSE_DEVELOPER_EMAILS: ${DISCOURSE_DEVELOPER_EMAILS:?set DISCOURSE_DEVELOPER_EMAILS in .env}
+      DISCOURSE_SMTP_ADDRESS: ${DISCOURSE_SMTP_ADDRESS:?set DISCOURSE_SMTP_ADDRESS in .env}
+      DISCOURSE_SMTP_PORT: ${DISCOURSE_SMTP_PORT:-587}
+      DISCOURSE_SMTP_USER_NAME: ${DISCOURSE_SMTP_USER_NAME:-}
+      DISCOURSE_SMTP_PASSWORD: ${DISCOURSE_SMTP_PASSWORD:-}
+      DISCOURSE_NOTIFICATION_EMAIL: ${DISCOURSE_NOTIFICATION_EMAIL:-}
+      DISCOURSE_DB_HOST: postgres
+      DISCOURSE_DB_USERNAME: discourse
+      DISCOURSE_DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      DISCOURSE_DB_NAME: discourse
+      DISCOURSE_REDIS_HOST: redis
+      UNICORN_WORKERS: ${UNICORN_WORKERS:-3}
+      ENABLE_LETSENCRYPT: ${ENABLE_LETSENCRYPT:-}
+      LETSENCRYPT_ACCOUNT_EMAIL: ${LETSENCRYPT_ACCOUNT_EMAIL:-}
+    volumes:
+      # uploads, backups, rails logs and TLS certificates
+      - shared:/shared
+      - logs:/var/log
+    # runit stops sidekiq and the web workers in turn; the default 10s cuts
+    # them off mid-job
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost/srv/status"]
+      interval: 30s
+      timeout: 5s
+      # first boot migrates and compiles assets before the app answers
+      start_period: 15m
+      start_interval: 10s
+
+  postgres:
+    # discourse-ai, bundled with core, needs the vector extension
+    image: pgvector/pgvector:pg18
+    restart: unless-stopped
+    environment:
+      # owner of the database, so migrations can create the extensions they need
+      POSTGRES_USER: discourse
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: discourse
+    volumes:
+      - postgres:/var/lib/postgresql
+    shm_size: 256m
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "discourse", "-d", "discourse"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7.4
+    restart: unless-stopped
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  shared:
+  logs:
+  postgres:
+  redis:
